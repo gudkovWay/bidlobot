@@ -97,7 +97,7 @@ func loadConfig() Config {
 
 		PIBinary:    envOr("PI_BINARY", "omp"),
 		PIModel:     envOr("PI_MODEL", "deepseek/deepseek-v4-flash"),
-		ELI5PIModel: envOr("ELI5_PI_MODEL", "deepseek/deepseek-v4.1-flash"),
+		ELI5PIModel: envOr("ELI5_PI_MODEL", "deepseek/deepseek-flash"),
 
 		SummarizePersist:       envBool("SUMMARIZE_PERSIST", false),
 		SummarizePersistTTLRaw: persistTTLRaw,
