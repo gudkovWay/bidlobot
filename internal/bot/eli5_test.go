@@ -29,7 +29,7 @@ func TestEli5PredicateRequiresExactReplyCommand(t *testing.T) {
 	}{
 		{name: "lowercase", text: "eli5", want: true},
 		{name: "uppercase", text: "ELI5", want: true},
-		{name: "with extra words", text: "eli5 пожалуйста", want: false},
+		{name: "with question", text: "eli5 пожалуйста", want: true},
 		{name: "without reply", text: "eli5", want: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

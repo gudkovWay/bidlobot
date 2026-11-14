@@ -31,6 +31,7 @@ type Config struct {
 	CallTimeout       time.Duration
 	GlobalMaxCalls    int
 	GlobalWindow      time.Duration
+	Researcher        Researcher
 }
 
 const (
@@ -42,9 +43,10 @@ const (
 )
 
 type Service struct {
-	source ContextSource
-	llm    Completer
-	log    *slog.Logger
+	source     ContextSource
+	llm        Completer
+	researcher Researcher
+	log        *slog.Logger
 
 	contextRadius int
 	inputBudget   int
@@ -83,6 +85,7 @@ func NewService(source ContextSource, llm Completer, cfg Config, log *slog.Logge
 	return &Service{
 		source:        source,
 		llm:           llm,
+		researcher:    cfg.Researcher,
 		log:           log,
 		contextRadius: cfg.ContextRadius,
 		inputBudget:   cfg.InputBudgetTokens,
@@ -136,14 +139,16 @@ func (s *Service) GlobalAllow() bool {
 	s.gcalls = append(s.gcalls, now)
 	return true
 }
-
-func (s *Service) Explain(absChatID int64, target summarize.Entry) (string, error) {
+func (s *Service) Explain(absChatID int64, target summarize.Entry, question string) (string, error) {
 	if strings.TrimSpace(target.Text) == "" {
 		return "", ErrNoContext
 	}
 	if s.source == nil || s.llm == nil {
 		return "", ErrProviderFailure
 	}
+
+	ctx, cancel := context.WithTimeout(s.appCtx, s.callTimeout)
+	defer cancel()
 
 	entries := s.source.Context(absChatID, target.MsgID, s.contextRadius)
 	found := false
@@ -164,13 +169,24 @@ func (s *Service) Explain(absChatID int64, target summarize.Entry) (string, erro
 		})
 	}
 
-	prompt, ok := BuildPrompt(entries, target.MsgID, s.inputBudget)
+	research := ""
+	if s.researcher != nil {
+		result, researchErr := s.researcher.Research(ctx, target, question)
+		if researchErr != nil {
+			s.log.Warn("eli5 research failed", "error", researchErr)
+		} else {
+			research = result.Text()
+		}
+	}
+
+	prompt, ok := BuildPrompt(entries, target.MsgID, s.inputBudget, PromptContext{
+		Question: question,
+		Research: research,
+	})
 	if !ok {
 		return "", ErrNoContext
 	}
 
-	ctx, cancel := context.WithTimeout(s.appCtx, s.callTimeout)
-	defer cancel()
 	completion, err := s.llm.Complete(ctx, prompt.SystemPrompt, prompt.Transcript)
 	if err != nil {
 		return "", err

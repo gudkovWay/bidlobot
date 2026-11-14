@@ -163,7 +163,9 @@ func main() {
 		log,
 	)
 	eli5Pi := summarize.NewPiRunner(piBinary, cfg.ELI5PIModel)
-	eli5Svc := eli5.NewService(summarizeSvc, eli5Pi, eli5.Config{}, log)
+	eli5Svc := eli5.NewService(summarizeSvc, eli5Pi, eli5.Config{
+		Researcher: eli5.NewHTTPResearcher(eli5.ResearchConfig{SearchEnabled: true}),
+	}, log)
 	// Validate Pi binary is executable before wiring into the bot.
 	if _, err := exec.LookPath(piBinary); err != nil {
 		log.Error("Pi binary unavailable")

@@ -53,7 +53,7 @@ func summarizeRecorder(svc *summarize.Service) th.Handler {
 			if body == "" {
 				body = msg.Caption
 			}
-			if body != "" && !strings.EqualFold(strings.TrimSpace(msg.Text), "eli5") && !strings.HasPrefix(strings.TrimSpace(msg.Text), "/") {
+			if body != "" && !isEli5RequestText(msg.Text) && !strings.HasPrefix(strings.TrimSpace(msg.Text), "/") {
 				svc.Record(storage.AbsChatID(msg.Chat.ID), summarize.Entry{
 					MsgID:  msg.MessageID,
 					UserID: msg.From.ID,

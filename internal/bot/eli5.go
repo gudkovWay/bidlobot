@@ -25,8 +25,25 @@ const (
 func eli5Predicate() th.Predicate {
 	return func(_ context.Context, update telego.Update) bool {
 		msg := update.Message
-		return msg != nil && msg.ReplyToMessage != nil && strings.EqualFold(strings.TrimSpace(msg.Text), "eli5")
+		if msg == nil || msg.ReplyToMessage == nil {
+			return false
+		}
+		_, ok := parseEli5Request(msg.Text)
+		return ok
 	}
+}
+
+func parseEli5Request(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	fields := strings.Fields(trimmed)
+	if len(fields) == 0 || !strings.EqualFold(fields[0], "eli5") {
+		return "", false
+	}
+	return strings.TrimSpace(trimmed[len(fields[0]):]), true
+}
+func isEli5RequestText(raw string) bool {
+	_, ok := parseEli5Request(raw)
+	return ok
 }
 
 func (a *App) handleEli5(_ *th.Context, msg telego.Message) error {
@@ -41,6 +58,7 @@ func (a *App) handleEli5(_ *th.Context, msg telego.Message) error {
 	if target.Text == "" {
 		return a.replyEli5(&msg, text.MsgEli5NoText)
 	}
+	question, _ := parseEli5Request(msg.Text)
 	absChatID := storage.AbsChatID(msg.Chat.ID)
 	if !a.eli5.TryAcquire(absChatID) {
 		return a.replyEli5(&msg, text.MsgEli5Busy)
@@ -67,7 +85,7 @@ func (a *App) handleEli5(_ *th.Context, msg telego.Message) error {
 	placeholderID := placeholder.MessageID
 	a.eli5.Go(func() {
 		defer a.eli5.Release(absChatID)
-		body, explainErr := a.eli5.Explain(absChatID, target)
+		body, explainErr := a.eli5.Explain(absChatID, target, question)
 		final := composeEli5Message(body, explainErr)
 		ectx, ecancel := a.eli5.OpContext(eli5EditTO)
 		defer ecancel()
