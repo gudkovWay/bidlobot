@@ -12,6 +12,7 @@ import (
 	th "github.com/mymmrac/telego/telegohandler"
 
 	"github.com/veschin/bidlobot/internal/domain/captcha"
+	"github.com/veschin/bidlobot/internal/domain/eli5"
 	"github.com/veschin/bidlobot/internal/domain/gracekick"
 	"github.com/veschin/bidlobot/internal/domain/membership"
 	"github.com/veschin/bidlobot/internal/domain/monthstats"
@@ -43,6 +44,10 @@ type App struct {
 	summarize       *summarize.Service
 	summarizeSender shared.TelegramAPI
 
+	// eli5 is the reply-triggered plain-language explanation feature.
+	// nil only in tests that do not wire it.
+	eli5       *eli5.Service
+	eli5Sender shared.TelegramAPI
 	// tweetTranslator renders non-ru/en X-post texts in Russian for the
 	// single-message repost. nil (tests, feature off) keeps originals.
 	tweetTranslator func(ctx context.Context, text string) (string, error)
@@ -212,6 +217,16 @@ func (a *App) AttachSummarize(svc *summarize.Service, sender shared.TelegramAPI)
 	}
 	a.summarize = svc
 	a.summarizeSender = sender
+}
+
+// AttachELI5 wires the reply-triggered ELI5 feature.
+// Call before Run so registerRoutes can see the service.
+func (a *App) AttachELI5(svc *eli5.Service, sender shared.TelegramAPI) {
+	if svc == nil || sender == nil {
+		return
+	}
+	a.eli5 = svc
+	a.eli5Sender = sender
 }
 
 // AttachTweetTranslator wires the LLM translator used by the X-post
@@ -599,4 +614,5 @@ const helpSupergroup = `BidloBot - статистика, мини-игры и м
   /refreg        - добавить рефку
 
 Админы: /summarize [N] - итог последних сообщений через AI.
+Ответьте на сообщение и напишите eli5 - объясню простыми словами.
 Админы: /refreport ID - удалить рефку.`

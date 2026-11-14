@@ -179,6 +179,41 @@ func (b *Buffer) Window(absChatID int64, n int) ([]Entry, int) {
 	return out, total
 }
 
+// Context returns the target message and up to radius entries on each side.
+// It returns nil when the target is not in the retained window.
+func (b *Buffer) Context(absChatID int64, targetMsgID, radius int) []Entry {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	r := b.chats[absChatID]
+	if r == nil || len(r.entries) == 0 {
+		return nil
+	}
+	target := -1
+	for i, entry := range r.entries {
+		if entry.MsgID == targetMsgID {
+			target = i
+			break
+		}
+	}
+	if target < 0 {
+		return nil
+	}
+	if radius < 0 {
+		radius = 0
+	}
+	start := target - radius
+	if start < 0 {
+		start = 0
+	}
+	end := target + radius + 1
+	if end > len(r.entries) {
+		end = len(r.entries)
+	}
+	out := make([]Entry, end-start)
+	copy(out, r.entries[start:end])
+	return out
+}
+
 // evictChatsLocked drops the least-recently-recorded chat when the
 // distinct-chat cap is already reached and a new chat is about to be
 // added. Caller holds b.mu.

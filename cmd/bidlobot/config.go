@@ -42,6 +42,10 @@ type Config struct {
 	PIBinary string
 	PIModel  string
 
+	// ELI5 uses the same OMP binary with a separate model selector so its
+	// provider choice cannot silently change the existing digest feature.
+	ELI5PIModel string
+
 	// Opt-in durable window for /summarize: when on, the RAM ring is
 	// mirrored into its own bbolt file (DB_PATH/summarize.db) so a restart
 	// does not empty the transcript. Off by default: raw member text on
@@ -91,8 +95,9 @@ func loadConfig() Config {
 		CleanupGrace:      grace,
 		CleanupDailyBatch: envInt("CLEANUP_DAILY_BATCH", 15),
 
-		PIBinary: envOr("PI_BINARY", "omp"),
-		PIModel:  envOr("PI_MODEL", "deepseek/deepseek-v4-flash"),
+		PIBinary:    envOr("PI_BINARY", "omp"),
+		PIModel:     envOr("PI_MODEL", "deepseek/deepseek-v4-flash"),
+		ELI5PIModel: envOr("ELI5_PI_MODEL", "deepseek/deepseek-v4.1-flash"),
 
 		SummarizePersist:       envBool("SUMMARIZE_PERSIST", false),
 		SummarizePersistTTLRaw: persistTTLRaw,

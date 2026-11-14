@@ -207,6 +207,13 @@ func (s *Service) Available(absChatID int64) int {
 	return total
 }
 
+// Context returns a small chronological slice around targetMsgID. The
+// inline reply remains the source of truth for the target itself; this
+// method only supplies nearby messages already retained in the RAM window.
+func (s *Service) Context(absChatID int64, targetMsgID, radius int) []Entry {
+	return s.buf.Context(absChatID, targetMsgID, radius)
+}
+
 // TryAcquire reserves the single-flight slot for a chat. The caller must
 // call Release exactly once iff this returned true.
 func (s *Service) TryAcquire(absChatID int64) bool {

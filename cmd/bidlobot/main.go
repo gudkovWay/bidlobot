@@ -20,6 +20,7 @@ import (
 	"github.com/veschin/bidlobot/internal/bot"
 	"github.com/veschin/bidlobot/internal/domain/captcha"
 	"github.com/veschin/bidlobot/internal/domain/cleanup"
+	"github.com/veschin/bidlobot/internal/domain/eli5"
 	"github.com/veschin/bidlobot/internal/domain/gracekick"
 	"github.com/veschin/bidlobot/internal/domain/membership"
 	"github.com/veschin/bidlobot/internal/domain/monthstats"
@@ -161,6 +162,8 @@ func main() {
 		summarize.Config{},
 		log,
 	)
+	eli5Pi := summarize.NewPiRunner(piBinary, cfg.ELI5PIModel)
+	eli5Svc := eli5.NewService(summarizeSvc, eli5Pi, eli5.Config{}, log)
 	// Validate Pi binary is executable before wiring into the bot.
 	if _, err := exec.LookPath(piBinary); err != nil {
 		log.Error("Pi binary unavailable")
@@ -238,6 +241,7 @@ func main() {
 	// safe against a missing storage layer.
 	app.AttachReferrals(bot.NewReferralHandler(tgClient, storage.NewReferralRepo(db), adminCache, log))
 
+	app.AttachELI5(eli5Svc, tgClient)
 	// Summarization via Pi/OMP. Always-on; validated binary at startup.
 	app.AttachSummarize(summarizeSvc, tgClient)
 
@@ -276,6 +280,8 @@ func main() {
 	summarizeSvc.SetAppContext(ctx)
 	summarizeSvc.AttachWaitGroup(app.InFlight())
 
+	eli5Svc.SetAppContext(ctx)
+	eli5Svc.AttachWaitGroup(app.InFlight())
 	// Synchronous: the window must be hydrated before the long-poll loop
 	// starts recording, or a live message would be seeded after older ones.
 	summarizeSvc.RestorePersistence(ctx)

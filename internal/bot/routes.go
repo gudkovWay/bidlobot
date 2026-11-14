@@ -121,6 +121,10 @@ func registerRoutes(
 	sgGroup.HandleMessage(a.gateMsg("summarize", summarizeCooldown, a.handleSummarize), th.CommandEqual("summarize"))
 	sgGroup.HandleMessage(a.gateMsg("summarize", summarizeCooldown, a.handleSummarize), textCommandPredicate("/итог"))
 
+	// ELI5 is intentionally a plain-text reply trigger, not a slash
+	// command: replying to a message and sending exactly "eli5" keeps
+	// the interaction local to the message being explained.
+	sgGroup.HandleMessage(a.gateMsg("eli5", eli5Cooldown, a.handleEli5), eli5Predicate())
 	// Referral catalog: /refs lists, /refreg registers, /refreport is
 	// admin moderation. The /ref and /ref-reg aliases share one
 	// cooldown key with their canonical forms so a user cannot dodge
