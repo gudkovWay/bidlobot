@@ -68,6 +68,17 @@ after Telegram confirms the upload. Download, probe, size and send failures
 keep the original and never silently replace it. Ordinary `/watch` and
 `youtu.be` links do not download: they use the sanitizer branch above.
 
+Telegram does not probe a bot upload, it renders the video from the fields
+the sender supplies (`video_metadata.go`). The upload therefore carries
+`duration`, `width` and `height` from `ffprobe`, a JPEG poster frame from
+`ffmpeg` scaled into Telegram's 320 px box (`-ss 0.1`,
+`force_original_aspect_ratio=decrease`, rejected above 200 KB) and
+`supports_streaming: true`. Without them the same bytes arrive as a black
+`00:00` card that a member has to download in full before the first frame -
+which is exactly what the bot produced until 2026-12-03. Both probes are
+best-effort: a missing/failing `ffprobe`/`ffmpeg` costs the poster and the
+metadata, never the repost.
+
 ## Action (copy-then-delete)
 
 1. Preflight (`preflightReason`): shapes the bot cannot faithfully
