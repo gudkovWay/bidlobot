@@ -33,6 +33,7 @@ devlog (immutable history). Run `./validate.sh` after any edit.
 - [60_architecture.md](60_architecture.md) - layered composition, middleware order, bbolt schema, invariants, failure matrix, deferred queue
 - [65_admission.md](65_admission.md) - owner-only installation gate (BOT_OWNER_ID, LeaveChat) + opt-in new-member captcha with welcome animation
 - [70_deployment.md](70_deployment.md) - docker-compose stack (single bot service), env vars, image contents (yt-dlp/ffmpeg/omp), healthcheck, backup, rollback
+- [71_ytdlp_shorts_canary.md](71_ytdlp_shorts_canary.md) - native-VPS `yt-dlp` pin: hourly Shorts canary (systemd timer + owner DM), bump and rollback procedure, failure triage
 
 ## Devlog
 
