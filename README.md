@@ -12,11 +12,14 @@ embedded bbolt database, long-polling. Ships as a docker-compose stack
 | Mini-games | `/dice`, `/battle`, `/quiz`, `/poll`, `/8ball`, `/guess`, `/hangman`, `/duel`, `/trivia` - public, per-user cooldown |
 | Reputation | `/praise @user`, `/roast @user`, `/rep`, `/reptop` - durable per-chat balance; 👍/👎/🤡 reactions credit the message author and the report quotes + links the message |
 | Referral catalog | `/refs`, `/refreg`, `/refreport` (admin) - chat-scoped referral links |
-| YouTube sanitizer | strips `si=` share-tracking param (delete + attributed repost) |
+| YouTube sanitizer | strips `si=`/`is=` share-tracking params from ordinary YouTube links (copy + delete) |
+| YouTube Shorts | downloads Shorts, reposts attributed video, then deletes the original; ordinary videos are sanitized only |
 | TikTok repost | downloads TikTok video, reposts attributed, deletes original |
+| TikTok photo slideshow | sends TikTok photo posts as one rich-message photo slider with soundtrack, then deletes original |
 | Instagram repost | downloads an Instagram reel/post video (via `yt-dlp`, optional `INSTAGRAM_PROXY`/`INSTAGRAM_COOKIES`), reposts attributed, deletes original |
 | X/Twitter repost | re-sends an X post as one message (text + native media + canonical link, via the FixTweet API), deletes original |
 | Chat summarization | admin `/summarize [N]` (alias `/итог`) - DeepSeek V4 Flash via OMP/Pi, weighted digest with cost footer |
+| ELI5 | reply `eli5` to a message for a DeepSeek explanation with nearby chat context and bounded web research |
 | New-member captcha | opt-in (`CAPTCHA_ENABLED`): math challenge, kick on wrong/no answer, welcome animation on solve |
 | Admission gate | only `BOT_OWNER_ID` may add the bot; non-owner adds trigger LeaveChat |
 | Deferred retries | `/flush` - retry your failed TikTok / Instagram exports / summarize calls (48h window) |

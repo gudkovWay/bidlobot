@@ -21,6 +21,7 @@ import (
 	"github.com/veschin/bidlobot/internal/domain/birthday"
 	"github.com/veschin/bidlobot/internal/domain/captcha"
 	"github.com/veschin/bidlobot/internal/domain/cleanup"
+	"github.com/veschin/bidlobot/internal/domain/eli5"
 	"github.com/veschin/bidlobot/internal/domain/gracekick"
 	"github.com/veschin/bidlobot/internal/domain/membership"
 	"github.com/veschin/bidlobot/internal/domain/monthstats"
@@ -162,10 +163,28 @@ func main() {
 		summarize.Config{},
 		log,
 	)
+	eli5Pi := summarize.NewPiRunner(piBinary, cfg.ELI5PIModel)
+	eli5Svc := eli5.NewService(summarizeSvc, eli5Pi, eli5.Config{
+		Researcher: eli5.NewHTTPResearcher(eli5.ResearchConfig{SearchEnabled: true}),
+	}, log)
 	// Validate Pi binary is executable before wiring into the bot.
 	if _, err := exec.LookPath(piBinary); err != nil {
 		log.Error("Pi binary unavailable")
 		os.Exit(1)
+	}
+	if cfg.SummarizePersist {
+		// Own file, own bolt handle: the backup job copies bidlobot.db
+		// whole, so member text must not live there.
+		summarizeRepo, perr := storage.NewSummarizeRepo(filepath.Join(cfg.DBPath, "summarize.db"))
+		if perr != nil {
+			log.Error("open summarize store", "error", perr)
+			os.Exit(1)
+		}
+		defer summarizeRepo.Close()
+		summarizeSvc.EnablePersistence(summarizeRepo, summarize.PersistConfig{TTL: cfg.SummarizePersistTTL})
+		log.Info("summarize persistence enabled", "ttl", cfg.SummarizePersistTTLRaw, "file", filepath.Join(cfg.DBPath, "summarize.db"))
+	} else {
+		log.Info("summarize persistence disabled (RAM-only window)")
 	}
 	log.Info("chat summarization enabled")
 	// tgClient (rate-limited + retried) is the public-surface sender:
@@ -192,8 +211,8 @@ func main() {
 		Proxy:   cfg.InstagramProxy,
 		Cookies: cfg.InstagramCookies,
 	})
-	// TikTok repost index: lets a comment quote reply to a video the bot
-	// already reposted into the chat.
+	app.SetYouTubeOptions(bot.YouTubeDownloadOptions{Cookies: cfg.YouTubeCookies})
+	// TikTok repost index: lets a comment quote reply to a video already in the chat.
 	app.AttachTikTokVideoIndex(storage.NewTikTokVideoRepo(db))
 	// Reaction reputation: 👍 +rep, 👎/🤡 -rep with a 10s combined-message
 	// batcher. Shares the reputation bbolt bucket with /praise and /roast.
@@ -242,6 +261,7 @@ func main() {
 	// safe against a missing storage layer.
 	app.AttachReferrals(bot.NewReferralHandler(tgClient, storage.NewReferralRepo(db), adminCache, log))
 
+	app.AttachELI5(eli5Svc, tgClient)
 	// Summarization via Pi/OMP. Always-on; validated binary at startup.
 	app.AttachSummarize(summarizeSvc, tgClient)
 
@@ -279,6 +299,14 @@ func main() {
 
 	summarizeSvc.SetAppContext(ctx)
 	summarizeSvc.AttachWaitGroup(app.InFlight())
+
+	eli5Svc.SetAppContext(ctx)
+	eli5Svc.AttachWaitGroup(app.InFlight())
+	if cfg.SummarizePersist {
+		// Restore before the long-poll loop starts recording, so a live
+		// message is appended after the restored window.
+		summarizeSvc.RestorePersistence(ctx)
+	}
 
 	go func() {
 		if err := app.Run(ctx, statsHandler); err != nil {

@@ -29,13 +29,26 @@ not retroactive history. This is inherent, not a TODO. Combined with
 the privacy model, the recorder fills only when the bot sees message
 content (privacy OFF).
 
-## Storage model: RAM-only ring buffer
+## Storage model: RAM ring with optional durable mirror
 
-`internal/domain/summarize.Buffer`. Per-chat ring, **never persisted**:
-not in bbolt, not in backups, gone on restart by design. Raw member
-text never touches disk. Bounds: 2000 msgs/chat, 4 MiB text/chat, 256
-distinct chats (LRU-evicted), oldest-evicted on overflow.
+`internal/domain/summarize.Buffer` is the live per-chat ring. By default it
+is RAM-only: not in bbolt, not in backups, gone on restart. Bounds: 2000
+messages/chat, 4 MiB text/chat, 256 distinct chats (LRU-evicted),
+oldest-evicted on overflow.
 
+
+## Optional durable mirror
+
+`SUMMARIZE_PERSIST=1` enables a separate bbolt file at
+`DB_PATH/summarize.db`. The recorder still writes to the RAM ring first, then
+queues rows for a batched flush every five seconds. Startup restores rows
+newer than `SUMMARIZE_PERSIST_TTL` (default `168h`) before polling begins;
+the same count, byte and chat caps are enforced on disk by the ten-minute
+pruner. Shutdown waits for the persister and performs a final flush.
+
+The flag is off by default because this writes raw member text to disk. The
+separate file is intentionally outside `bidlobot.db` and its normal backup
+path; operators must treat it as sensitive data.
 Fed by a passive middleware (`summarizeRecorder`) mirroring the stats
 predicate exactly (non-bot, not anonymous admin, no `sender_chat`, has
 text/caption), additionally skipping the bot's own `/`-commands so a

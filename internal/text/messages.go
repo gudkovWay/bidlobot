@@ -23,6 +23,14 @@ const (
 	ErrSummarizeTimeout       = "Не успел суммировать за отведённое время. Попробуйте меньшее N."
 	ErrSummarizeProvider      = "Временная ошибка суммаризации. Попробуйте позже."
 	ErrSummarizeGlobalLimit   = "Слишком много суммаризаций за последний час (по всем чатам). Попробуйте позже."
+	MsgEli5Usage              = "Ответьте на сообщение и напишите eli5."
+	MsgEli5NotConfigured      = "ELI5 пока не настроен."
+	MsgEli5NoText             = "В сообщении нет текста, который можно объяснить."
+	MsgEli5Busy               = "Уже объясняю сообщение в этом чате - дождитесь результата."
+	MsgEli5Working            = "Разбираю сообщение простыми словами..."
+	ErrEli5Timeout            = "Не успел объяснить за отведённое время. Попробуйте ещё раз."
+	ErrEli5Provider           = "Не смог объяснить сейчас. Попробуйте позже."
+	MsgEli5GlobalLimit        = "Слишком много объяснений за последний час. Попробуйте позже."
 
 	// New-member captcha. The %s in Greeting/Solved/Kicked is an HTML
 	// mention (@username or a tg://user link); messages carrying it are

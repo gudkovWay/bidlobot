@@ -92,8 +92,8 @@ func registerRoutes(
 		sgGroup.Use(summarizeRecorder(a.summarize))
 	}
 	// Runs after the passive observers (membership/stats see the original
-	// human message); it deletes+reposts a YouTube link carrying the si=
-	// share-tracking param. nil-tolerant against a minimal test App.
+	// human message); it sanitizes ordinary YouTube links and downloads
+	// Shorts, deleting the original only after a successful replacement.
 	sgGroup.Use(youtubeSanitizer(a))
 
 	// TikTok video repost: download, trim watermark end-screen, repost
@@ -125,6 +125,10 @@ func registerRoutes(
 	sgGroup.HandleMessage(a.gateMsg("summarize", summarizeCooldown, a.handleSummarize), th.CommandEqual("summarize"))
 	sgGroup.HandleMessage(a.gateMsg("summarize", summarizeCooldown, a.handleSummarize), textCommandPredicate("/итог"))
 
+	// ELI5 is intentionally a plain-text reply trigger, not a slash
+	// command: replying to a message and sending exactly "eli5" keeps
+	// the interaction local to the message being explained.
+	sgGroup.HandleMessage(a.gateMsg("eli5", eli5Cooldown, a.handleEli5), eli5Predicate())
 	// Referral catalog: /refs lists, /refreg registers, /refreport is
 	// admin moderation. The /ref and /ref-reg aliases share one
 	// cooldown key with their canonical forms so a user cannot dodge

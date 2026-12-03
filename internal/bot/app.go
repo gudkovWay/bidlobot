@@ -13,6 +13,7 @@ import (
 
 	"github.com/veschin/bidlobot/internal/domain/birthday"
 	"github.com/veschin/bidlobot/internal/domain/captcha"
+	"github.com/veschin/bidlobot/internal/domain/eli5"
 	"github.com/veschin/bidlobot/internal/domain/gracekick"
 	"github.com/veschin/bidlobot/internal/domain/membership"
 	"github.com/veschin/bidlobot/internal/domain/monthstats"
@@ -53,6 +54,10 @@ type App struct {
 	summarize       *summarize.Service
 	summarizeSender shared.TelegramAPI
 
+	// eli5 is the reply-triggered plain-language explanation feature.
+	// nil only in tests that do not wire it.
+	eli5       *eli5.Service
+	eli5Sender shared.TelegramAPI
 	// tweetTranslator renders non-ru/en X-post texts in Russian for the
 	// single-message repost. nil (tests, feature off) keeps originals.
 	tweetTranslator func(ctx context.Context, text string) (string, error)
@@ -111,6 +116,9 @@ type App struct {
 	// repost download (proxy, cookie jar). The zero value - no proxy, no
 	// cookies - is the default: a direct, anonymous yt-dlp call.
 	igOptions InstagramDownloadOptions
+	// ytOptions carries the optional YouTube Shorts cookie jar. The zero
+	// value keeps the downloader direct and anonymous.
+	ytOptions YouTubeDownloadOptions
 }
 
 // InFlight exposes the WaitGroup for executors that need to register
@@ -175,6 +183,13 @@ func (a *App) SetInstagramOptions(opts InstagramDownloadOptions) {
 	a.igOptions = opts
 }
 
+// SetYouTubeOptions wires the optional cookie jar for YouTube Shorts
+// downloads (YOUTUBE_COOKIES). Call before Run; the zero value keeps the
+// download direct and anonymous.
+func (a *App) SetYouTubeOptions(opts YouTubeDownloadOptions) {
+	a.ytOptions = opts
+}
+
 // AttachTikTokVideoIndex wires the recorded TikTok repost index the
 // comment-quote pipeline uses to reply to a video already in the chat.
 // Call before Run; nil (not wired) leaves quotes standalone.
@@ -236,6 +251,16 @@ func (a *App) AttachSummarize(svc *summarize.Service, sender shared.TelegramAPI)
 	}
 	a.summarize = svc
 	a.summarizeSender = sender
+}
+
+// AttachELI5 wires the reply-triggered ELI5 feature.
+// Call before Run so registerRoutes can see the service.
+func (a *App) AttachELI5(svc *eli5.Service, sender shared.TelegramAPI) {
+	if svc == nil || sender == nil {
+		return
+	}
+	a.eli5 = svc
+	a.eli5Sender = sender
 }
 
 // AttachTweetTranslator wires the LLM translator used by the X-post
@@ -333,6 +358,16 @@ func (a *App) Run(ctx context.Context, statsH *stats.Handler) error {
 		go func() {
 			defer a.inFlight.Done()
 			a.birthdays.Run(ctx)
+		}()
+	}
+	if a.summarize != nil && a.summarize.PersistenceEnabled() {
+		// Tracked in inFlight: the persister batches window writes into
+		// its own bbolt file, so Stop must wait for the final flush
+		// (RunPersistence flushes on ctx.Done) before the store closes.
+		a.inFlight.Add(1)
+		go func() {
+			defer a.inFlight.Done()
+			a.summarize.RunPersistence(ctx)
 		}()
 	}
 
@@ -522,6 +557,10 @@ func (a *App) Stop() {
 		a.monthBuffer.Flush()
 	}
 
+	if a.summarize != nil {
+		a.summarize.FlushPersistence()
+	}
+
 	if a.healthServer != nil {
 		a.healthServer.Stop()
 	}
@@ -701,4 +740,5 @@ const helpSupergroup = `BidloBot - статистика, мини-игры и м
   /refreg        - добавить рефку
 
 Админы: /summarize [N] - итог последних сообщений через AI.
+Ответьте на сообщение и напишите eli5 - объясню простыми словами.
 Админы: /refreport ID - удалить рефку.`

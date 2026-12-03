@@ -91,6 +91,13 @@ type youtubeMediaSender interface {
 // and delete the original last. Always continues the chain.
 func youtubeSanitizer(a *App) th.Handler {
 	return func(thctx *th.Context, update telego.Update) error {
+		if act, shortsURL := youtubeShortsDecision(update.Message); act {
+			shared.Go(a.log, "youtube-shorts", func() {
+				processYouTubeShort(context.Background(), a.sanitizerSender(), a.log,
+					a.repReactor, a.ytOptions, update.Message, shortsURL, "")
+			})
+			return thctx.Next(update)
+		}
 		if act, plan := sanitizeDecision(update.Message); act {
 			handleSanitize(thctx.Context(), a.youtubeCopySender(), a.log,
 				update.Message, plan)

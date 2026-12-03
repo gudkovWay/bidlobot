@@ -3,6 +3,7 @@ id: youtube-sanitizer
 kind: spec
 touches:
   - internal/bot/youtube_sanitizer.go
+  - internal/bot/youtube_shorts.go
   - internal/bot/youtube_entities.go
   - internal/bot/youtube_caption.go
   - internal/bot/routes.go
@@ -51,6 +52,21 @@ hidden `entity.URL` is rewritten. Entity offsets (UTF-16) are remapped
 through the deletion spans; entities fully swallowed by a deletion are
 dropped. Out-of-range offsets, surrogate-splitting offsets and invalid
 UTF-8 fail closed: the message passes through untouched.
+
+## Shorts download/repost
+
+A YouTube Shorts link is a separate branch of the same middleware. A link
+whose path is `/shorts/<id>` is downloaded with `yt-dlp` and the configured
+`YOUTUBE_COOKIES` Netscape cookie jar when present. The selector prefers an
+H.264 video with height and width no greater than 1280; `ffmpeg` is used by
+yt-dlp when the source needs merging.
+
+The downloaded file must stay below Telegram's 50 MiB video limit and must
+contain an audio stream. The bot sends one attributed `SendVideo` message,
+sanitizes `si`/`is` in the visible caption, and deletes the original only
+after Telegram confirms the upload. Download, probe, size and send failures
+keep the original and never silently replace it. Ordinary `/watch` and
+`youtu.be` links do not download: they use the sanitizer branch above.
 
 ## Action (copy-then-delete)
 

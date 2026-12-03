@@ -157,11 +157,12 @@ Optional:
 - `HEALTH_PORT` -- /health + /livez + /version port, default `8080`; `0`
   disables the listener (breaks the compose healthcheck unless
   rewritten).
-- `PI_BINARY` / `PI_MODEL` -- the summarize provider CLI + model.
-  Defaults `omp` and `deepseek/deepseek-v4-flash`. The `omp` binary is
-  inside the image; a missing binary is a startup failure. Production
-  runs `deepseek/deepseek-flash` (the v4.1 flash model of the DeepSeek
-  API).
+- `PI_BINARY` / `PI_MODEL` / `ELI5_PI_MODEL` -- the OMP/Pi provider CLI
+  and models for `/summarize` and reply-to-message `eli5`. Defaults are
+  `omp`, `deepseek/deepseek-v4-flash`, and `deepseek/deepseek-flash`.
+  The `omp` binary is inside the image; a missing binary is a startup
+  failure. Production may select the `deepseek/deepseek-flash` v4.1 Flash
+  model for both surfaces.
 - `DEEPSEEK_API_KEY` -- provider credential for the omp CLI. NOT read
   by the Go binary; compose forwards it from the host environment.
   `deploy.sh` pipes it from `pass show token/deepseek` over SSH.
@@ -170,6 +171,11 @@ Optional:
   entry): summarization then fails with `No API key found for
   deepseek`. Recreate through the deploy script, or export the key from
   `pass` into the same shell first.
+- `SUMMARIZE_PERSIST` (default `0`) / `SUMMARIZE_PERSIST_TTL`
+  (default `168h`, valid `1h..720h`) -- optional separate
+  `/summarize` window mirror at `DB_PATH/summarize.db`. It stores raw
+  member text outside `bidlobot.db`; enable only when that retention and
+  backup risk is intentional.
 - `CAPTCHA_ENABLED` (default false) / `CAPTCHA_TIMEOUT` (default `1m`,
   1m..30m) -- new-member math captcha + welcome animation.
 - `BIRTHDAY_ENABLED` (default false) -- daily profile-birth-date
@@ -191,6 +197,9 @@ Optional:
   it survives restarts) or add a bind mount to
   `docker-compose.yml`. A path that does not exist stops the start
   with the other configuration errors.
+- `YOUTUBE_COOKIES` -- optional Netscape cookie-jar path for the YouTube
+  Shorts downloader. Ordinary YouTube videos are never downloaded; the
+  sanitizer only removes `si`/`is` tracking parameters.
 - `CLEANUP_DAILY_AT` / `CLEANUP_GRACE` / `CLEANUP_DAILY_BATCH` --
   legacy gracekick tuning, still validated, **but the scheduler is
   idle** (no `/cleanup` command exists to seed a campaign). Harmless
