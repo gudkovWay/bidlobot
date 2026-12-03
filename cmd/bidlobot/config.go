@@ -51,6 +51,23 @@ type Config struct {
 	// Instagram links into the deferred queue.
 	InstagramProxy   string
 	InstagramCookies string
+	// ELI5 uses the same OMP binary with a separate model selector so its
+	// provider choice cannot silently change the existing digest feature.
+	ELI5PIModel string
+
+	// YouTube Shorts downloads may require a Netscape-format cookie jar
+	// because YouTube challenges datacenter IPs. Empty keeps anonymous
+	// extraction as the default.
+	YouTubeCookies string
+
+	// Opt-in durable window for /summarize: when on, the RAM ring is
+	// mirrored into its own bbolt file (DB_PATH/summarize.db) so a restart
+	// does not empty the transcript. Off by default: raw member text on
+	// disk is a deliberate operator decision, and the main database and
+	// its backups stay text-free.
+	SummarizePersist       bool
+	SummarizePersistTTLRaw string
+	SummarizePersistTTL    time.Duration
 
 	// Required: the Telegram user id of the bot owner. Only this user may
 	// add the bot to a supergroup; any non-owner add triggers an immediate
@@ -81,6 +98,8 @@ func loadConfig() Config {
 
 	captchaTimeoutRaw := envOr("CAPTCHA_TIMEOUT", "1m")
 	captchaTimeout, _ := time.ParseDuration(captchaTimeoutRaw)
+	persistTTLRaw := envOr("SUMMARIZE_PERSIST_TTL", "168h")
+	persistTTL, _ := time.ParseDuration(persistTTLRaw)
 
 	return Config{
 		Token:    os.Getenv("TG_BOT_TOKEN"),
@@ -93,13 +112,16 @@ func loadConfig() Config {
 		CleanupGrace:      grace,
 		CleanupDailyBatch: envInt("CLEANUP_DAILY_BATCH", 15),
 
-		PIBinary: envOr("PI_BINARY", "omp"),
-		PIModel:  envOr("PI_MODEL", "deepseek/deepseek-v4-flash"),
-
-		InstagramProxy:   envOr("INSTAGRAM_PROXY", ""),
-		InstagramCookies: envOr("INSTAGRAM_COOKIES", ""),
-
-		BotOwnerID: parseOwnerID(os.Getenv("BOT_OWNER_ID")),
+		PIBinary:               envOr("PI_BINARY", "omp"),
+		PIModel:                envOr("PI_MODEL", "deepseek/deepseek-v4-flash"),
+		ELI5PIModel:            envOr("ELI5_PI_MODEL", "deepseek/deepseek-flash"),
+		InstagramProxy:         envOr("INSTAGRAM_PROXY", ""),
+		InstagramCookies:       envOr("INSTAGRAM_COOKIES", ""),
+		YouTubeCookies:         envOr("YOUTUBE_COOKIES", ""),
+		SummarizePersist:       envBool("SUMMARIZE_PERSIST", false),
+		SummarizePersistTTLRaw: persistTTLRaw,
+		SummarizePersistTTL:    persistTTL,
+		BotOwnerID:             parseOwnerID(os.Getenv("BOT_OWNER_ID")),
 
 		CaptchaEnabled:    envBool("CAPTCHA_ENABLED", false),
 		CaptchaTimeoutRaw: captchaTimeoutRaw,
@@ -213,6 +235,18 @@ func (c Config) Validate() error {
 		}
 	}
 
+	if c.SummarizePersist {
+		// SummarizePersistTTL is parsed in loadConfig; a zero value means
+		// the raw string did not parse. Range 1h..720h keeps raw member
+		// text bounded on disk while surviving ordinary restarts.
+		switch {
+		case c.SummarizePersistTTL <= 0:
+			errs = append(errs, fmt.Errorf("SUMMARIZE_PERSIST_TTL: invalid duration %q", c.SummarizePersistTTLRaw))
+		case c.SummarizePersistTTL < time.Hour || c.SummarizePersistTTL > 720*time.Hour:
+			errs = append(errs, fmt.Errorf("SUMMARIZE_PERSIST_TTL: must parse to 1h..720h, got %q", c.SummarizePersistTTLRaw))
+		}
+	}
+
 	if c.BotOwnerID <= 0 {
 		errs = append(errs, errors.New("BOT_OWNER_ID is required: positive int64 Telegram user ID"))
 	}
@@ -234,7 +268,15 @@ func (c Config) Validate() error {
 			errs = append(errs, fmt.Errorf("INSTAGRAM_COOKIES: %s is a directory, want a Netscape cookie file", c.InstagramCookies))
 		}
 	}
-
+	if c.YouTubeCookies != "" {
+		info, err := os.Stat(c.YouTubeCookies)
+		switch {
+		case err != nil:
+			errs = append(errs, fmt.Errorf("YOUTUBE_COOKIES: %w", err))
+		case info.IsDir():
+			errs = append(errs, fmt.Errorf("YOUTUBE_COOKIES: %s is a directory, want a Netscape cookie file", c.YouTubeCookies))
+		}
+	}
 	if len(errs) == 0 {
 		return nil
 	}

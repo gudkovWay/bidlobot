@@ -24,9 +24,10 @@ devlog (immutable history). Run `./validate.sh` after any edit.
 - [25_games.md](25_games.md) - mini-games: command/cooldown table, rate-limit + bounded-notice rules, inline (roast/praise moved to reputation)
 - [30_stats.md](30_stats.md) - chat statistics: counting rules, buffering, lifetime + monthly nominations, display, MSK day boundary
 - [45_summarize.md](45_summarize.md) - admin-only `/summarize`: OMP/Pi CLI + DeepSeek V4 Flash, RAM-only window, weighted digest with cost, deferred retry, privacy
+- [46_eli5.md](46_eli5.md) - reply `eli5` to a message: bounded nearby context, optional web research, DeepSeek completion, cooldowns and safe public output
 - [50_telegram.md](50_telegram.md) - Telegram API specifics: chat types, anonymous admins, rate limits + per-user cooldown notice, error handling, onboarding + admission gate, captcha, shutdown
-- [55_youtube_sanitizer.md](55_youtube_sanitizer.md) - YouTube `si`/`is` share-tracking strip: host scoping, entity-preserving copy-then-delete, preflight exclusions, long-caption split, privacy gate
-- [56_tiktok_repost.md](56_tiktok_repost.md) - TikTok repost: video (tikwm mirror + yt-dlp fallback, 50 MiB cap, audio check) and photo slideshows (images + original audio in one rich message, 50 attachments, scaled download budget), repost-then-delete, deferred queue on failure
+- [55_youtube_sanitizer.md](55_youtube_sanitizer.md) - YouTube `si`/`is` share-tracking strip and Shorts download/repost: host scoping, entity-preserving copy-then-delete, media limits
+- [56_tiktok_repost.md](56_tiktok_repost.md) - TikTok repost: video and photo slideshows (images + original audio in one rich message), repost-then-delete, deferred queue on failure
 - [57_xpost.md](57_xpost.md) - X/Twitter post repost: FixTweet API, single-message album (text + photos + videos + canonical link), repost-then-delete, variant size selection, single-slot concurrency
 - [58_referral.md](58_referral.md) - referral catalog: /refs /refreg /refreport, chat-scoped buckets, registration UX, moderation
 - [59_reputation.md](59_reputation.md) - reputation economy: /praise /roast /rep /reptop, balance rules, live membership check

@@ -93,19 +93,67 @@ func (b *Buffer) Record(absChatID int64, e Entry) {
 	r.bytes += len(e.Text)
 	r.lastRecord = time.Now()
 
-	for len(r.entries) > b.maxPerChat || (r.bytes > b.maxBytesChat && len(r.entries) > 1) {
-		r.bytes -= len(r.entries[0].Text)
-		if r.bytes < 0 {
-			r.bytes = 0
-		}
-		r.entries = r.entries[1:]
-	}
+	b.enforceCapsLocked(r)
 	// Reclaim the backing array periodically so a long-lived high-churn
 	// chat does not pin an ever-growing slice header offset.
 	if len(r.entries) > 0 && cap(r.entries) > 4*b.maxPerChat {
 		compact := make([]Entry, len(r.entries))
 		copy(compact, r.entries)
 		r.entries = compact
+	}
+}
+
+// Seed appends restored entries to the chat's ring, enforcing the same
+// count and byte caps as Record (whole-chat restore can exceed them).
+// lastRecord is advanced to the newest seeded timestamp so cross-chat
+// LRU eviction compares real message recency, not restore order.
+func (b *Buffer) Seed(absChatID int64, entries []Entry) {
+	if len(entries) == 0 {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	r := b.chats[absChatID]
+	if r == nil {
+		b.evictChatsLocked()
+		r = &ring{}
+		b.chats[absChatID] = r
+	}
+	for _, e := range entries {
+		if e.Text == "" {
+			continue
+		}
+		r.entries = append(r.entries, e)
+		r.bytes += len(e.Text)
+		if e.TS.After(r.lastRecord) {
+			r.lastRecord = e.TS
+		}
+	}
+	if len(r.entries) == 0 {
+		delete(b.chats, absChatID)
+		return
+	}
+	b.enforceCapsLocked(r)
+}
+
+// Caps reports the configured limits so the pruner that owns the disk
+// copy enforces the same bounds as the ring.
+func (b *Buffer) Caps() (maxPerChat, maxBytesChat, maxChats int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.maxPerChat, b.maxBytesChat, b.maxChats
+}
+
+// enforceCapsLocked evicts oldest entries until both the count and byte
+// caps hold. Caller holds b.mu.
+func (b *Buffer) enforceCapsLocked(r *ring) {
+	for len(r.entries) > b.maxPerChat || (r.bytes > b.maxBytesChat && len(r.entries) > 1) {
+		r.bytes -= len(r.entries[0].Text)
+		if r.bytes < 0 {
+			r.bytes = 0
+		}
+		r.entries = r.entries[1:]
 	}
 }
 
@@ -127,6 +175,41 @@ func (b *Buffer) Window(absChatID int64, n int) ([]Entry, int) {
 	out := make([]Entry, n)
 	copy(out, r.entries[total-n:])
 	return out, total
+}
+
+// Context returns the target message and up to radius entries on each side.
+// It returns nil when the target is not in the retained window.
+func (b *Buffer) Context(absChatID int64, targetMsgID, radius int) []Entry {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	r := b.chats[absChatID]
+	if r == nil || len(r.entries) == 0 {
+		return nil
+	}
+	target := -1
+	for i, entry := range r.entries {
+		if entry.MsgID == targetMsgID {
+			target = i
+			break
+		}
+	}
+	if target < 0 {
+		return nil
+	}
+	if radius < 0 {
+		radius = 0
+	}
+	start := target - radius
+	if start < 0 {
+		start = 0
+	}
+	end := target + radius + 1
+	if end > len(r.entries) {
+		end = len(r.entries)
+	}
+	out := make([]Entry, end-start)
+	copy(out, r.entries[start:end])
+	return out
 }
 
 // evictChatsLocked drops the least-recently-recorded chat when the

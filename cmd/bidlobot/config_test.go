@@ -138,9 +138,11 @@ func TestLoadConfig_ReadsEnv(t *testing.T) {
 	t.Setenv("TG_BOT_TOKEN", validToken)
 	t.Setenv("DB_PATH", "/tmp/x")
 	t.Setenv("LOG_LEVEL", "warn")
+	t.Setenv("YOUTUBE_COOKIES", "/var/lib/bidlobot/.secrets/youtube.cookies.txt")
 
 	c := loadConfig()
-	if c.Token != validToken || c.DBPath != "/tmp/x" || c.LogLevel != "warn" {
+	if c.Token != validToken || c.DBPath != "/tmp/x" || c.LogLevel != "warn" ||
+		c.YouTubeCookies != "/var/lib/bidlobot/.secrets/youtube.cookies.txt" {
 		t.Errorf("loadConfig result: %+v", c)
 	}
 }
