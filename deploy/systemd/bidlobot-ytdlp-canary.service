@@ -1,0 +1,17 @@
+[Unit]
+Description=BidloBot yt-dlp Shorts canary
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=bidlobot
+Group=bidlobot
+EnvironmentFile=/etc/bidlobot/env
+Environment=HOME=/var/lib/bidlobot
+Environment=PATH=/opt/bidlobot/runtime/ffmpeg-9.0.2-bcf52c805eee/bin:/opt/bidlobot/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin
+WorkingDirectory=/var/lib/bidlobot
+ExecStart=/usr/local/lib/bidlobot-ytdlp-canary/canary.sh
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=300

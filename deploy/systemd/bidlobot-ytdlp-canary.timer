@@ -1,0 +1,12 @@
+[Unit]
+Description=Hourly yt-dlp Shorts canary for BidloBot
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=120
+AccuracySec=1min
+Unit=bidlobot-ytdlp-canary.service
+
+[Install]
+WantedBy=timers.target
